@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor TDS Air Minum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EDF2F0; --card:#F9FCFB; --ink:#14292B; --mute:#5C7270; --line:#CBD9D5;
+    --brand:#0F4C4A; --brand-ink:#F4FBFA;
+    --c1:#1F9D8B; --c2:#6BAF45; --c3:#E3B02B; --c4:#E27D2E; --c5:#C8433B;
+    --state:var(--mute);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:20px 16px 56px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:1.3rem;font-weight:800;margin:0;letter-spacing:-.01em}
+  h2{font-size:1.05rem;font-weight:600;margin:0 0 12px}
+  .head-right{display:flex;align-items:center;gap:10px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--line);
+        border-radius:999px;background:var(--card);font-size:.88rem}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+  .pill.on .dot{background:var(--c1)} .pill.off .dot{background:var(--c5)}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+  .ghost{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px}
+  .ghost:hover{border-color:var(--mute)}
+  .primary{border:0;background:var(--brand);color:var(--brand-ink);border-radius:8px;padding:10px 18px;font-weight:600}
+  .primary:hover{background:#0B3837}
+  .primary:disabled{background:#9DB3B0;cursor:not-allowed}
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px}
+
+  /* pembacaan live */
+  .reading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .num{font-size:clamp(3.6rem,13vw,6.4rem);font-weight:800;line-height:1;letter-spacing:-.03em;
+       font-variant-numeric:tabular-nums;color:var(--state)}
+  .unit{color:var(--mute);font-size:1.05rem}
+  .verdict{margin:6px 0 18px;font-size:1.25rem;font-weight:600}
+  .verdict small{display:block;font-size:.92rem;font-weight:400;color:var(--mute)}
+  .stale .num,.stale .verdict{opacity:.45}
+
+  /* skala WHO */
+  .scale{position:relative;padding-top:12px}
+  .bands{display:grid;grid-template-columns:repeat(5,1fr);height:14px;border-radius:7px;overflow:hidden}
+  .bands i:nth-child(1){background:var(--c1)} .bands i:nth-child(2){background:var(--c2)}
+  .bands i:nth-child(3){background:var(--c3)} .bands i:nth-child(4){background:var(--c4)}
+  .bands i:nth-child(5){background:var(--c5)}
+  .marker{position:absolute;top:0;left:0;width:0;height:36px;transition:left .6s ease}
+  .marker::before{content:"";position:absolute;left:-2px;top:6px;width:4px;height:26px;background:var(--ink);border-radius:2px}
+  .marker::after{content:"";position:absolute;left:-6px;top:0;border:6px solid transparent;border-top-color:var(--ink);border-bottom:0}
+  .names{display:grid;grid-template-columns:repeat(5,1fr);margin-top:8px;font-size:.8rem;color:var(--mute);text-align:center}
+  .names b{display:block;color:var(--ink);font-weight:600}
+  .names span.on b{color:var(--state)}
+
+  .stats{display:flex;gap:28px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+  .stats div{min-width:90px} .stats dt{font-size:.82rem;color:var(--mute)} .stats dd{margin:0;font-size:1.15rem;font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* rekam */
+  .sub{margin:-4px 0 14px;color:var(--mute);font-size:.94rem}
+  .saverow{display:flex;gap:10px;flex-wrap:wrap}
+  .saverow input,.setup input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);
+       border-radius:8px;background:#fff;color:var(--ink)}
+  .saverow input{flex:1 1 220px}
+  .saverow input:disabled,select:disabled{background:#EEF3F1}
+  .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:14px}
+  .bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .25s linear}
+  .hint{margin:10px 0 0;font-size:.92rem;color:var(--mute);min-height:1.3em}
+  .hint.bad{color:var(--c5)}
+
+  /* grafik */
+  .headrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .headrow h2{margin:0;overflow-wrap:anywhere}
+  .ctrls{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:.92rem;color:var(--mute)}
+  .ctrls label{display:inline-flex;align-items:center;gap:6px}
+  .ctrls select{padding:5px 8px}
+  .sw{width:14px;height:4px;border-radius:2px;display:inline-block}
+  .chartbox{position:relative}
+  #cv{display:block;width:100%;height:340px;touch-action:pan-y}
+  .vline{position:absolute;width:1px;background:rgba(20,41,43,.35);pointer-events:none}
+  .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;padding:6px 10px;border-radius:8px;
+       font-size:.82rem;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+  /* daftar tersimpan */
+  ul.items{list-style:none;margin:0;padding:0}
+  ul.items li{display:grid;grid-template-columns:1fr 150px auto;gap:14px;align-items:center;
+              padding:14px 0;border-top:1px solid var(--line)}
+  ul.items li:first-child{border-top:0}
+  .it-label{font-weight:600;overflow-wrap:anywhere}
+  .it-time{font-size:.85rem;color:var(--mute)}
+  .it-sum{font-size:.88rem;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+  .it-sum b{color:var(--ink);font-size:1.05rem}
+  .spark{width:100%;height:46px;display:block}
+  .spark polyline{fill:none;stroke:var(--brand);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .acts button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:6px 12px;min-width:64px}
+  .acts .gr:hover,.acts .csv:hover{border-color:var(--brand);color:var(--brand)}
+  .acts .del:hover{border-color:var(--c5);color:var(--c5)}
+  .acts .del.sure{background:var(--c5);border-color:var(--c5);color:#fff}
+  .empty{color:var(--mute);margin:0}
+
+  .setup p{margin:0 0 10px;color:var(--mute)}
+  .setup ol{margin:0 0 14px;padding-left:20px;color:var(--mute)}
+  .setup .row{display:flex;gap:10px;flex-wrap:wrap}
+  .setup input{flex:1 1 220px}
+  .err{color:var(--c5);font-size:.9rem;margin-top:8px}
+  [hidden]{display:none!important}
+  @media (max-width:560px){
+    .names{font-size:.68rem} section.card{padding:16px}
+    ul.items li{grid-template-columns:1fr}
+    #cv{height:280px}
+  }
+  @media (prefers-reduced-motion:reduce){.marker,.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Monitor TDS Air Minum</h1>
+    <div class="head-right">
+      <span id="conn" class="pill"><span class="dot"></span><span id="connText">Belum terhubung</span></span>
+      <button id="cfgBtn" class="ghost" type="button">Pengaturan</button>
+    </div>
+  </header>
+
+  <!-- koneksi database -->
+  <section id="setup" class="card setup" hidden>
+    <h2>Hubungkan ke Firebase</h2>
+    <p>Realtime Database di Firebase Console: salin URL databasenya, tempel di sini.</p>
+    <div class="row">
+      <input id="urlInput" type="url" placeholder="https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app" aria-label="URL Firebase Realtime Database" autocomplete="off">
+      <button id="urlSave" class="primary" type="button">Simpan</button>
+    </div>
+    <div id="urlErr" class="err" hidden></div>
+  </section>
+
+  <main id="app" hidden>
+    <!-- pembacaan live -->
+    <section id="live" class="card stale">
+      <div class="reading"><span id="tds" class="num">--</span><span class="unit">ppm TDS</span></div>
+      <div id="verdict" class="verdict">Menunggu data dari alat…</div>
+
+      <div class="scale" aria-hidden="true">
+        <div class="bands"><i></i><i></i><i></i><i></i><i></i></div>
+        <div id="marker" class="marker" style="left:0"></div>
+      </div>
+      <div class="names" id="names">
+        <span><b>Sangat baik</b>&lt; 300</span>
+        <span><b>Baik</b>300–600</span>
+        <span><b>Cukup</b>600–900</span>
+        <span><b>Buruk</b>900–1.200</span>
+        <span><b>Tidak diterima</b>&gt; 1.200</span>
+      </div>
+
+      <dl class="stats">
+        <div><dt>Konduktivitas (CE)</dt><dd><span id="ec">--</span> µS/cm</dd></div>
+        <div><dt>Tegangan sensor</dt><dd><span id="volt">--</span> V</dd></div>
+        <div><dt>Diperbarui</dt><dd id="upd">--</dd></div>
+      </dl>
+    </section>
+
+    <!-- rekam -->
+    <section class="card">
+      <h2>Rekam data</h2>
+      <p class="sub">Celupkan probe, beri nama sampel, pilih lama rekam, lalu klik Mulai rekam. Alat membaca 4 kali per detik. Hasilnya disimpan sebagai 1 rekaman, bisa dijadikan grafik dan diunduh sebagai 1 file CSV.</p>
+      <div class="saverow">
+        <input id="label" type="text" maxlength="60" placeholder="Nama sampel, misalnya Air galon" aria-label="Nama sampel">
+        <select id="durSel" aria-label="Lama rekam">
+          <option value="20">20 detik</option>
+          <option value="30">30 detik</option>
+          <option value="60">1 menit</option>
+          <option value="120">2 menit</option>
+        </select>
+        <button id="recBtn" class="primary" type="button" disabled>Mulai rekam</button>
+        <button id="cancelBtn" class="ghost" type="button" hidden>Batal</button>
+      </div>
+      <div id="bar" class="bar" hidden><i id="barFill"></i></div>
+      <p id="recMsg" class="hint" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- grafik -->
+    <section id="chartCard" class="card" hidden>
+      <div class="headrow">
+        <h2 id="chartTitle">Grafik</h2>
+        <div class="acts">
+          <button id="pngBtn" class="csv" type="button">Unduh PNG</button>
+          <button id="closeChart" type="button">Tutup</button>
+        </div>
+      </div>
+      <div class="ctrls">
+        <label>Jendela median/rata-rata
+          <select id="medWin" aria-label="Jendela median dan rata-rata">
+            <option value="3">3</option><option value="5">5</option><option value="9" selected>9</option>
+            <option value="15">15</option><option value="25">25</option><option value="41">41</option>
+          </select>
+        </label>
+        <label><input id="showRaw" type="checkbox" checked><span class="sw" style="background:#BFC8C6"></span>ppm (mentah)</label>
+        <label><input id="showMed" type="checkbox" checked><span class="sw" style="background:#1F5A96"></span>ppmMed (median)</label>
+        <label><input id="showAvg" type="checkbox" checked><span class="sw" style="background:#D9822B"></span>ppmAvg (rata-rata)</label>
+      </div>
+      <div class="chartbox" id="chartbox">
+        <canvas id="cv" role="img" aria-label="Grafik TDS"></canvas>
+        <div id="vline" class="vline" hidden></div>
+        <div id="tip" class="tip" hidden></div>
+      </div>
+      <p id="chartInfo" class="hint"></p>
+    </section>
+
+    <!-- daftar -->
+    <section class="card">
+      <div class="headrow">
+        <h2 id="listTitle">Rekaman tersimpan</h2>
+        <div class="acts">
+          <button id="openCsv" class="csv" type="button">Buka file CSV</button>
+          <input id="csvFile" type="file" accept=".csv,text/csv,text/plain" hidden>
+        </div>
+      </div>
+      <p id="empty" class="empty">Belum ada rekaman. Isi nama sampel lalu klik Mulai rekam.</p>
+      <ul id="items" class="items"></ul>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'tds_db_url';
+const POLL_MS = 1500, LIST_EVERY = 10000, OFFLINE_AFTER = 12000;
+const REQUEST_TIMEOUT = 25000;   // alat tidak menjawab perintah rekam
+
+// kategori WHO (sama dengan di firmware ESP32)
+const BANDS = ['--c1','--c2','--c3','--c4','--c5'];
+const NAMES = ['Sangat baik','Baik','Cukup','Buruk','Tidak dapat diterima'];
+function classify(tds){
+  const i = tds < 300 ? 0 : tds < 600 ? 1 : tds <= 900 ? 2 : tds <= 1200 ? 3 : 4;
+  return {i, name: NAMES[i], color: BANDS[i], layak: i <= 2};
+}
+
+let base = (localStorage.getItem(KEY) || '').trim();
+let live = null, online = false, probeOk = false;
+let lastUp = null, lastChange = 0;
+let phase = 'idle';              // idle | wait | rec | save
+let recDur = 20, recStart = null, recNote = '', recBad = false, finalizing = false, removing = false;
+let pollTimer = null, listTimer = null;
+
+const toArr = x => Array.isArray(x) ? x : Object.values(x || {});
+const p2 = n => String(n).padStart(2, '0');
+const fmtDT = (ms, withMs) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` +
+         (withMs ? '.' + String(d.getMilliseconds()).padStart(3, '0') : '');
+};
+const fmtSpan = s => s >= 3600 ? `${Math.floor(s/3600)} jam ${Math.round(s%3600/60)} mnt`
+                   : s >= 60 ? `${Math.floor(s/60)} mnt ${Math.round(s%60)} dtk` : `${Math.round(s)} detik`;
+
+/* ---------- akses database ---------- */
+function dbFetch(path, opt){ return fetch(base + path + '.json', opt); }
+async function api(path, opt){
+  const r = await dbFetch(path, opt);
+  if (!r.ok){
+    const e = new Error('HTTP ' + r.status);
+    e.denied = (r.status === 401 || r.status === 403);
+    throw e;
+  }
+  return r.json();
+}
+function setConn(state, text){
+  $('conn').className = 'pill ' + state;
+  $('connText').textContent = text;
+}
+
+/* ---------- koneksi & tampilan ---------- */
+function normalizeUrl(v){
+  v = v.trim().replace(/\.json$/,'').replace(/\/+$/,'');
+  return /^https?:\/\/\S+$/i.test(v) ? v : null;
+}
+if (!normalizeUrl(base)) base = '';
+
+function view(name){   // 'setup' | 'app'
+  $('setup').hidden = name !== 'setup';
+  $('app').hidden = name !== 'app';
+  if (name === 'setup') $('urlInput').value = base;
+}
+const homeView = () => base ? 'app' : 'setup';
+$('cfgBtn').onclick = () => view($('setup').hidden ? 'setup' : homeView());
+
+$('urlSave').onclick = () => {
+  const u = normalizeUrl($('urlInput').value), err = $('urlErr');
+  if (!u){ err.textContent = 'URL tidak valid. Contoh: https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app'; err.hidden = false; return; }
+  err.hidden = true;
+  if (u !== base){ live = null; online = false; $('items').replaceChildren(); $('chartCard').hidden = true; chart = null; }
+  base = u;
+  localStorage.setItem(KEY, u);
+  enterApp();
+};
+
+function stopAll(){ clearInterval(pollTimer); clearInterval(listTimer); }
+function enterApp(){ stopAll(); view('app'); start(); }
+function boot(){ if (base) enterApp(); else view('setup'); }
+
+/* ---------- live ---------- */
+function renderLive(){
+  const card = $('live');
+  if (!live){ card.classList.add('stale'); probeOk = false; return; }
+  const tds = Number(live.tds) || 0;
+  probeOk = Number(live.voltage) >= 0.01;
+  const c = classify(tds);
+  card.style.setProperty('--state', probeOk ? `var(${c.color})` : 'var(--mute)');
+
+  $('tds').textContent = probeOk ? Math.round(tds) : '0';
+  $('ec').textContent = Math.round(live.ec || 0);
+  $('volt').textContent = Number(live.voltage || 0).toFixed(3);
+
+  if (!probeOk){
+    $('verdict').innerHTML = 'Probe belum terdeteksi<small>Celupkan probe ke air dan cek kabel sensor.</small>';
+  } else {
+    $('verdict').innerHTML = (c.layak ? 'Layak minum' : 'Tidak layak minum') +
+      `<small>${c.name}${tds < 10 ? ' (rasa hambar)' : ''}</small>`;
+  }
+  $('marker').style.left = Math.min(tds, 1500) / 1500 * 100 + '%';
+  [...$('names').children].forEach((el, i) => el.classList.toggle('on', probeOk && i === c.i));
+}
+
+/* ---------- rekam ---------- */
+function setMsg(text, bad){
+  const el = $('recMsg');
+  if (el.textContent !== text) el.textContent = text;
+  el.classList.toggle('bad', !!bad);
+}
+const fmtRemain = s => s >= 60 ? `${Math.floor(s/60)} mnt ${s%60} dtk` : `${s} detik`;
+
+function renderRec(){
+  const busy = phase !== 'idle';
+  $('recBtn').disabled = busy || !online || !probeOk;
+  $('cancelBtn').hidden = !(phase === 'wait' || phase === 'rec');
+  $('label').disabled = busy;
+  $('durSel').disabled = busy;
+  $('bar').hidden = phase !== 'rec';
+
+  if (phase === 'wait'){
+    setMsg('Menunggu alat memulai…');
+  } else if (phase === 'rec'){
+    const el = recStart ? (Date.now() - recStart) / 1000 : 0;
+    $('barFill').style.width = Math.min(el / recDur, 1) * 100 + '%';
+    if (el > recDur + 25) setMsg('Alat tidak merespons. Klik Batal lalu ulangi.', true);
+    else if (el >= recDur) setMsg('Mengirim data dari alat…');
+    else setMsg(`Merekam… ${fmtRemain(Math.ceil(recDur - el))} lagi. Jangan angkat probe.`);
+  } else if (phase === 'save'){
+    setMsg('Menyimpan rekaman…');
+  } else if (recNote){
+    setMsg(recNote, recBad);
+  } else if (!online){
+    setMsg('Alat offline, tidak bisa merekam.');
+  } else if (!probeOk){
+    setMsg('Mulai rekam aktif setelah probe terdeteksi.');
+  } else {
+    setMsg('Siap merekam.');
+  }
+}
+setInterval(renderRec, 250);
+
+async function removeCmd(){
+  if (removing) return;
+  removing = true;
+  try { await dbFetch('/cmd', {method:'DELETE'}); } catch (e) {}
+  removing = false;
+}
+
+$('recBtn').onclick = async () => {
+  if (phase !== 'idle') return;
+  recNote = ''; recBad = false; recStart = null;
+  recDur = Number($('durSel').value) || 20;
+  phase = 'wait'; renderRec();
+  try {
+    await api('/cmd', {method:'PUT', body: JSON.stringify({
+      label: $('label').value.trim() || 'Tanpa nama',
+      dur: recDur,
+      status: 'request',
+      ts: Date.now()
+    })});
+  } catch (e){
+    phase = 'idle'; recNote = 'Gagal mengirim perintah. Cek koneksi dan aturan (rules) database.'; recBad = true;
+  }
+  renderRec();
+};
+
+$('cancelBtn').onclick = async () => {
+  await removeCmd();
+  phase = 'idle'; recStart = null;
+  recNote = 'Dibatalkan. Kalau alat sudah mulai merekam, tunggu sampai selesai.'; recBad = false;
+  renderRec();
+};
+
+async function finalize(c){
+  if (finalizing) return;
+  finalizing = true;
+  try {
+    const pts = toArr(c.pts).map(toArr).filter(p => p.length >= 4);
+    if (!pts.length) throw new Error('kosong');
+    await api('/saved', {method:'POST', body: JSON.stringify({
+      label: c.label || 'Tanpa nama',
+      savedAt: c.ts,
+      startedAt: recStart || c.ts,
+      dur: c.dur || recDur,
+      bad: c.bad || 0,
+      ver: 2,                       // ver 2: p[0] = milidetik sejak mulai (data lama: detik)
+      pts
+    })});
+    await removeCmd();
+    recNote = `Tersimpan: ${pts.length} titik data. Klik Grafik atau CSV di daftar.`; recBad = false;
+    $('label').value = '';
+    await loadSaved();
+  } catch (e){
+    recNote = 'Gagal menyimpan rekaman. Cek koneksi dan aturan (rules) database.'; recBad = true;
+    await removeCmd();
+  }
+  phase = 'idle'; recStart = null; finalizing = false;
+  renderRec();
+}
+
+function handleCmd(c){
+  if (finalizing) return;
+  if (!c){
+    if (phase === 'wait' || phase === 'rec'){ phase = 'idle'; recStart = null; }
+    return;
+  }
+  if (c.dur) recDur = Number(c.dur);
+  switch (c.status){
+    case 'request':
+      if (Date.now() - (c.ts || 0) > REQUEST_TIMEOUT){
+        recNote = 'Alat tidak merespons. Cek WiFi alat lalu ulangi.'; recBad = true;
+        phase = 'idle'; removeCmd();
+      } else phase = 'wait';
+      break;
+    case 'recording':
+      phase = 'rec';
+      if (!recStart) recStart = Date.now();
+      break;
+    case 'done':
+      if (!c.ts){ removeCmd(); phase = 'idle'; break; }   // sisa rekaman yang sudah dibatalkan
+      phase = 'save'; finalize(c);
+      break;
+    case 'gagal':
+      recNote = 'Rekaman gagal: ' + (c.pesan || 'sinyal probe bermasalah.') + ' Ulangi.'; recBad = true;
+      phase = 'idle'; recStart = null; removeCmd();
+      break;
+    default:
+      phase = 'idle';
+  }
+}
+
+/* ---------- polling ---------- */
+async function poll(){
+  try {
+    const [d, c] = await Promise.all([api('/live'), api('/cmd')]);
+    live = d;
+    const recording = !!(c && c.status === 'recording');
+    if (d && d.uptime !== lastUp){
+      lastChange = lastUp === null ? 0 : Date.now();
+      lastUp = d.uptime;
+    }
+    if (recording) lastChange = Date.now();   // saat merekam alat tidak kirim data live
+    if (!d){
+      online = false;
+      setConn('', 'Belum ada data dari alat');
+      $('live').classList.add('stale');
+    } else {
+      online = Date.now() - lastChange < OFFLINE_AFTER && lastChange !== 0;
+      setConn(online ? 'on' : 'off', recording ? 'Alat sedang merekam' : online ? 'Alat online' : 'Alat offline');
+      $('live').classList.toggle('stale', !online);
+      $('upd').textContent = online ? 'baru saja' : 'data lama';
+      renderLive();
+    }
+    handleCmd(c);
+  } catch (e){
+    online = false;
+    setConn('off', e.denied ? 'Akses ditolak (cek rules database)' : 'Gagal terhubung ke database');
+    $('live').classList.add('stale');
+  }
+  renderRec();
+}
+
+/* ---------- data rekaman -> deret waktu ---------- */
+// hasil: [{t: epoch ms, v, ppm, ec}]
+function itemSeries(it){
+  const t0 = Number(it.startedAt || it.savedAt) || Date.now();
+  if (!it.pts) return [{t: t0, v: Number(it.voltage) || 0, ppm: Number(it.tds) || 0, ec: Number(it.ec) || 0}];
+  const unit = it.ver === 2 ? 1 : 1000;     // data lama: detik
+  return toArr(it.pts).map(toArr).filter(p => p.length >= 4)
+    .map(p => ({t: t0 + Number(p[0]) * unit, v: Number(p[1]), ppm: Number(p[2]), ec: Number(p[3])}));
+}
+
+function rollingMedian(vals, w){
+  const h = w >> 1;
+  return vals.map((_, i) => {
+    // jendela tetap berukuran w; di ujung data jendela digeser (bukan dikecilkan) supaya median tetap valid
+    const n = vals.length, s0 = n <= w ? 0 : Math.min(Math.max(i - h, 0), n - w);
+    const a = vals.slice(s0, n <= w ? n : s0 + w).sort((x, y) => x - y);
+    const m = a.length >> 1;
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  });
+}
+function rollingMean(vals, w){
+  const h = w >> 1;
+  return vals.map((_, i) => {
+    const n = vals.length, s0 = n <= w ? 0 : Math.min(Math.max(i - h, 0), n - w);
+    const a = vals.slice(s0, n <= w ? n : s0 + w);
+    return a.reduce((x, y) => x + y, 0) / a.length;
+  });
+}
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+const stdev = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
+
+/* ---------- grafik ---------- */
+let chart = null;   // {title, pts:[{t,ppm,v,ec}], relative}
+let geo = null;
+
+const medWin = () => Number($('medWin').value) || 9;
+
+function fmtTick(ms, relative){
+  if (relative){ const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${p2(s % 60)}`; }
+  const d = new Date(ms);
+  return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
+
+function niceTicks(lo, hi, n){
+  if (hi - lo < 1e-9){ lo -= 1; hi += 1; }
+  const step0 = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const norm = step0 / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const start = Math.floor(lo / step) * step, end = Math.ceil(hi / step) * step;
+  const ticks = [];
+  for (let v = start; v <= end + step * 0.001; v += step) ticks.push(+v.toFixed(8));
+  return {ticks, lo: start, hi: end};
+}
+
+function drawChart(){
+  if (!chart || !chart.pts.length) return;
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const W = Math.max(280, $('chartbox').clientWidth), H = window.innerWidth <= 560 ? 280 : 340;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+
+  const pts = chart.pts, ts = pts.map(p => p.t);
+  const raw = pts.map(p => p.ppm), med = rollingMedian(raw, medWin()), avg = rollingMean(raw, medWin());
+  const showRaw = $('showRaw').checked, showMed = $('showMed').checked, showAvg = $('showAvg').checked;
+
+  const pad = {l: 58, r: 16, t: 38, b: 36};
+  const x0 = pad.l, x1 = W - pad.r, y0 = H - pad.b, y1 = pad.t;
+  let tmin = ts[0], tmax = ts[ts.length - 1];
+  if (tmax <= tmin) tmax = tmin + 1000;
+  const shown = [...(showRaw ? raw : []), ...(showMed ? med : []), ...(showAvg ? avg : [])];
+  const ys = shown.length ? shown : raw;
+  const yt = niceTicks(Math.min(...ys), Math.max(...ys), 6);
+  const px = t => x0 + (t - tmin) / (tmax - tmin) * (x1 - x0);
+  const py = v => y0 - (v - yt.lo) / (yt.hi - yt.lo) * (y0 - y1);
+
+  ctx.font = '12px "Bricolage Grotesque", system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+
+  // grid + sumbu Y
+  ctx.lineWidth = 1;
+  yt.ticks.forEach(v => {
+    const y = Math.round(py(v)) + .5;
+    ctx.strokeStyle = '#E3EBE8'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillStyle = '#5C7270'; ctx.textAlign = 'right'; ctx.fillText(String(v), x0 - 8, y);
+  });
+
+  // sumbu X (waktu)
+  const spanS = (tmax - tmin) / 1000;
+  const steps = [1,2,5,10,15,30,60,120,300,600,900,1800,3600,7200,14400,21600,43200,86400];
+  const maxTicks = Math.max(2, Math.floor((x1 - x0) / 84));
+  const step = (steps.find(s => spanS / s <= maxTicks) || 86400) * 1000;
+  const off = chart.relative ? 0 : -new Date(tmin).getTimezoneOffset() * 60000;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let t = Math.ceil((tmin + off) / step) * step - off; t <= tmax; t += step){
+    const x = Math.round(px(t)) + .5;
+    ctx.strokeStyle = '#E3EBE8'; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + 4); ctx.stroke();
+    ctx.fillStyle = '#5C7270'; ctx.fillText(fmtTick(t, chart.relative), x, y0 + 9);
+  }
+  ctx.strokeStyle = '#CBD9D5'; ctx.beginPath(); ctx.moveTo(x0, y0 + .5); ctx.lineTo(x1, y0 + .5); ctx.stroke();
+
+  const line = (vals, color, w) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    vals.forEach((v, i) => { const x = px(ts[i]), y = py(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    if (vals.length === 1){ ctx.fillStyle = color; ctx.beginPath(); ctx.arc(px(ts[0]), py(vals[0]), 3, 0, 7); ctx.fill(); }
+    else ctx.stroke();
+  };
+  if (showRaw) line(raw, '#BFC8C6', 1.2);
+  if (showMed) line(med, '#1F5A96', 2);
+  if (showAvg) line(avg, '#D9822B', 2);
+
+  // legenda
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const items = [['ppm', '#BFC8C6'], ['ppmMed', '#1F5A96'], ['ppmAvg', '#D9822B']];
+  let lx = (x0 + x1) / 2 - 120;
+  items.forEach(([n, c]) => {
+    ctx.fillStyle = c; ctx.fillRect(lx, 14, 18, 3);
+    ctx.fillStyle = '#5C7270'; ctx.fillText(n, lx + 24, 15.5);
+    lx += 24 + ctx.measureText(n).width + 24;
+  });
+  ctx.save(); ctx.translate(14, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#5C7270'; ctx.fillText('TDS (ppm)', 0, 0); ctx.restore();
+
+  geo = {x0, x1, y1, y0, tmin, tmax, ts, raw, med, avg, px, W};
+
+  const span = (ts[ts.length - 1] - ts[0]) / 1000;
+  const info = `${pts.length} titik · ${fmtSpan(span)} · rata-rata ${mean(raw).toFixed(1)} ppm · ` +
+               `noise (simpangan baku) ${stdev(raw).toFixed(1)} ppm mentah, ${stdev(med).toFixed(1)} ppm setelah median, ${stdev(avg).toFixed(1)} ppm setelah rata-rata (jendela ${medWin()})`;
+  $('chartInfo').textContent = info;
+  cv.setAttribute('aria-label', `Grafik TDS ${chart.title}. ${info}`);
+}
+
+function openChart(title, pts, relative){
+  chart = {title, pts, relative: !!relative};
+  $('chartTitle').textContent = 'Grafik: ' + title;
+  $('chartCard').hidden = false;
+  hideTip();
+  drawChart();
+  $('chartCard').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+}
+
+['medWin', 'showRaw', 'showMed', 'showAvg'].forEach(id => $(id).addEventListener('change', () => { hideTip(); drawChart(); }));
+$('closeChart').onclick = () => { $('chartCard').hidden = true; chart = null; };
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (chart && !$('chartCard').hidden) drawChart(); }, 150); });
+
+$('pngBtn').onclick = () => {
+  if (!chart) return;
+  $('cv').toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'grafik_' + chart.title.replace(/[^\w\-]+/g, '_').slice(0, 40) + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+};
+
+// tooltip
+function hideTip(){ $('tip').hidden = true; $('vline').hidden = true; }
+$('cv').addEventListener('pointerleave', hideTip);
+$('cv').addEventListener('pointermove', e => {
+  if (!chart || !geo) return;
+  const r = $('cv').getBoundingClientRect(), x = e.clientX - r.left;
+  if (x < geo.x0 || x > geo.x1){ hideTip(); return; }
+  const t = geo.tmin + (x - geo.x0) / (geo.x1 - geo.x0) * (geo.tmax - geo.tmin);
+  const ts = geo.ts;
+  let lo = 0, hi = ts.length - 1;
+  while (hi - lo > 1){ const m = (lo + hi) >> 1; if (ts[m] < t) lo = m; else hi = m; }
+  const i = Math.abs(ts[lo] - t) <= Math.abs(ts[hi] - t) ? lo : hi;
+  const X = geo.px(ts[i]);
+  const vl = $('vline');
+  vl.style.left = X + 'px'; vl.style.top = geo.y1 + 'px'; vl.style.height = (geo.y0 - geo.y1) + 'px'; vl.hidden = false;
+  const tip = $('tip');
+  tip.textContent = '';
+  const l1 = document.createElement('div'); l1.textContent = fmtTick(ts[i], chart.relative);
+  const l2 = document.createElement('div'); l2.textContent = `ppm: ${geo.raw[i].toFixed(1)}`;
+  const l3 = document.createElement('div'); l3.textContent = `ppmMed: ${geo.med[i].toFixed(1)}`;
+  const l4 = document.createElement('div'); l4.textContent = `ppmAvg: ${geo.avg[i].toFixed(1)}`;
+  tip.append(l1, l2, l3, l4);
+  tip.hidden = false;
+  const tw = tip.offsetWidth;
+  tip.style.left = (X + 14 + tw > geo.W ? X - 14 - tw : X + 14) + 'px';
+  tip.style.top = (geo.y1 + 6) + 'px';
+});
+
+/* ---------- baca file CSV ---------- */
+function splitCsvLine(line, d){
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++){
+    const ch = line[i];
+    if (q){ if (ch === '"'){ if (line[i + 1] === '"'){ cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === d){ out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function parseTime(s){
+  s = String(s || '').trim();
+  if (!s) return NaN;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return new Date(s.replace(' ', 'T')).getTime();
+  let m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})[ T](\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d+))?/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6], m[7] ? +(m[7] + '00').slice(0, 3) : 0).getTime();
+  m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d+))?$/);
+  if (m){ const n = new Date(); n.setHours(+m[1], +m[2], +m[3], m[4] ? +(m[4] + '00').slice(0, 3) : 0); return n.getTime(); }
+  return NaN;
+}
+function parseCsv(text){
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) throw new Error('File CSV kosong atau tidak punya baris data.');
+  const d = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+  const head = splitCsvLine(lines[0], d).map(h => h.trim().toLowerCase());
+  let iP = head.findIndex(h => h === 'ppm' || h === 'tds_ppm' || h === 'tds');
+  if (iP < 0) iP = head.findIndex(h => h.includes('ppm') && !h.includes('med'));
+  if (iP < 0) throw new Error('Kolom ppm tidak ditemukan. Header harus punya kolom bernama ppm atau tds_ppm.');
+  const iT = head.findIndex(h => /waktu|time|timestamp|tanggal/.test(h));
+  const iS = head.findIndex(h => h === 'detik' || h === 'second' || h === 'seconds');
+  const iV = head.findIndex(h => /tegangan|volt/.test(h));
+  const iE = head.findIndex(h => /^(ce|ec)\b|ce_us|ec_us/.test(h));
+  const num = s => Number(String(s ?? '').trim().replace(d === ';' ? ',' : '', d === ';' ? '.' : ''));
+  const rows = [];
+  lines.slice(1).forEach((l, idx) => {
+    const c = splitCsvLine(l, d);
+    const ppm = num(c[iP]);
+    if (!isFinite(ppm) || c[iP] === '' || c[iP] === undefined) return;
+    rows.push({
+      t: iT >= 0 ? parseTime(c[iT]) : NaN,
+      s: iS >= 0 ? num(c[iS]) : NaN,
+      idx, ppm,
+      v: iV >= 0 ? num(c[iV]) : NaN,
+      ec: iE >= 0 ? num(c[iE]) : ppm * 2
+    });
+  });
+  if (!rows.length) throw new Error('Tidak ada baris data yang valid di kolom ppm.');
+  const timed = rows.every(r => isFinite(r.t));
+  let pts, relative = false;
+  if (timed) pts = rows.map(r => ({t: r.t, v: r.v, ppm: r.ppm, ec: r.ec}));
+  else {
+    relative = true;
+    pts = rows.map(r => ({t: (isFinite(r.s) ? r.s : r.idx) * 1000, v: r.v, ppm: r.ppm, ec: r.ec}));
+  }
+  pts.sort((a, b) => a.t - b.t);
+  return {pts, relative};
+}
+
+$('openCsv').onclick = () => $('csvFile').click();
+$('csvFile').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const {pts, relative} = parseCsv(await f.text());
+    openChart(f.name.replace(/\.[^.]+$/, ''), pts, relative);
+  } catch (err){
+    recNote = 'CSV tidak bisa dibaca: ' + err.message; recBad = true;
+    renderRec();
+    alert('CSV tidak bisa dibaca: ' + err.message);
+  }
+};
+
+/* ---------- daftar rekaman ---------- */
+function spark(pts){
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'spark');
+  svg.setAttribute('viewBox', '0 0 150 46');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Grafik mini TDS selama rekaman');
+  if (pts.length > 1){
+    const ys = rollingMedian(pts.map(p => p.ppm), 9);
+    const lo = Math.min(...ys), hi = Math.max(...ys), rng = Math.max(hi - lo, 1);
+    const t0 = pts[0].t, tr = Math.max(pts[pts.length - 1].t - t0, 1);
+    const line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('points', pts.map((p, i) =>
+      `${((p.t - t0) / tr * 146 + 2).toFixed(1)},${(42 - (ys[i] - lo) / rng * 38).toFixed(1)}`).join(' '));
+    svg.appendChild(line);
+  }
+  return svg;
+}
+
+const csvEsc = v => { v = String(v ?? ''); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+
+function downloadCsv(it){
+  const pts = itemSeries(it);
+  const t0 = pts[0].t;
+  const med = rollingMedian(pts.map(p => p.ppm), medWin()), avg = rollingMean(pts.map(p => p.ppm), medWin());
+  const lines = [['waktu','detik','tegangan_v','ppm','ppmMed','ppmAvg','ce_us_cm','status','kategori_who'].join(',')];
+  pts.forEach((p, i) => {
+    const c = classify(med[i]);
+    lines.push([fmtDT(p.t, true), ((p.t - t0) / 1000).toFixed(2), p.v.toFixed(3), p.ppm,
+                +med[i].toFixed(1), +avg[i].toFixed(1), Math.round(p.ec), c.layak ? 'Layak' : 'Tidak layak', c.name].map(csvEsc).join(','));
+  });
+  const d = new Date(t0);
+  const nama = (it.label || 'sampel').replace(/[^\w\-]+/g, '_').slice(0, 40);
+  const blob = new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `tds_${nama}_${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function remove(id, li){
+  try {
+    const r = await dbFetch('/saved/' + encodeURIComponent(id), {method:'DELETE'});
+    if (!r.ok) throw new Error();
+    li.remove();
+    refreshEmpty();
+  } catch (e){
+    recNote = 'Gagal menghapus. Coba lagi.'; recBad = true; renderRec();
+  }
+}
+
+function refreshEmpty(){
+  const n = $('items').children.length;
+  $('empty').hidden = n > 0;
+  $('listTitle').textContent = n ? `Rekaman tersimpan (${n})` : 'Rekaman tersimpan';
+}
+
+function itemRow(id, it){
+  const pts = itemSeries(it);
+  const vals = pts.map(p => p.ppm);
+  const avg = mean(vals);
+  const c = classify(avg);
+  const li = document.createElement('li');
+
+  const left = document.createElement('div');
+  const lab = document.createElement('div'); lab.className = 'it-label'; lab.textContent = it.label || 'Tanpa nama';
+  const tm = document.createElement('div'); tm.className = 'it-time';
+  tm.textContent = new Date(it.savedAt).toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'medium'}) +
+                   ` · ${pts.length} titik` + (it.dur ? ` · ${fmtSpan(it.dur)}` : '') +
+                   (it.bad ? ` · ${it.bad} sampel dibuang` : '');
+  const sum = document.createElement('div'); sum.className = 'it-sum';
+  const b = document.createElement('b'); b.textContent = Math.round(avg) + ' ppm';
+  sum.append(b, document.createTextNode(` rata-rata · ${Math.round(Math.min(...vals))}–${Math.round(Math.max(...vals))} · ${c.layak ? 'Layak' : 'Tidak layak'} (${c.name})`));
+  left.append(lab, tm, sum);
+
+  const acts = document.createElement('div'); acts.className = 'acts';
+  const gr = document.createElement('button');
+  gr.type = 'button'; gr.className = 'gr'; gr.textContent = 'Grafik';
+  gr.setAttribute('aria-label', 'Lihat grafik ' + (it.label || 'sampel'));
+  gr.onclick = () => openChart(it.label || 'Tanpa nama', pts, false);
+
+  const csv = document.createElement('button');
+  csv.type = 'button'; csv.className = 'csv'; csv.textContent = 'CSV';
+  csv.setAttribute('aria-label', 'Unduh CSV ' + (it.label || 'sampel'));
+  csv.onclick = () => downloadCsv(it);
+
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'del'; del.textContent = 'Hapus';
+  del.setAttribute('aria-label', 'Hapus ' + (it.label || 'sampel'));
+  let t;
+  del.onclick = () => {
+    if (del.classList.contains('sure')){ clearTimeout(t); remove(id, li); return; }
+    del.classList.add('sure'); del.textContent = 'Yakin?';
+    t = setTimeout(() => { del.classList.remove('sure'); del.textContent = 'Hapus'; }, 3000);
+  };
+  acts.append(gr, csv, del);
+
+  li.append(left, spark(pts), acts);
+  return li;
+}
+
+async function loadSaved(){
+  try {
+    const data = await api('/saved');
+    const rows = Object.entries(data || {}).sort((a, b) => (b[1].savedAt || 0) - (a[1].savedAt || 0));
+    $('items').replaceChildren(...rows.map(([id, it]) => itemRow(id, it)));
+    refreshEmpty();
+  } catch (e){ /* biarkan daftar lama, status koneksi ditampilkan oleh poll */ }
+}
+
+/* ---------- mulai ---------- */
+function start(){
+  clearInterval(pollTimer); clearInterval(listTimer);
+  lastUp = null; lastChange = 0; live = null; online = false;
+  phase = 'idle'; recStart = null; recNote = ''; recBad = false;
+  setConn('', 'Menghubungkan…');
+  poll(); loadSaved();
+  pollTimer = setInterval(poll, POLL_MS);
+  listTimer = setInterval(() => { if (phase === 'idle') loadSaved(); }, LIST_EVERY);
+}
+
+boot();
+</script>
+</body>
+</html>
